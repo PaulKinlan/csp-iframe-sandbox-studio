@@ -1,0 +1,20 @@
+{
+  "name": "csp-iframe-sandbox-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "dev:buffer": "wrangler dev -c wrangler.buffer.jsonc --port 8788",
+    "deploy": "wrangler deploy",
+    "deploy:buffer": "wrangler deploy -c wrangler.buffer.jsonc",
+    "types": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "check": "npm run typecheck && npm test && npx wrangler deploy --dry-run && npx wrangler deploy --dry-run -c wrangler.buffer.jsonc"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "wrangler": "^4.23.0"
+  }
+}

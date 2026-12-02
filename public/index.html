@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CSP &amp; Iframe Sandbox Studio — Dual-Origin Containment Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <nav class="breadcrumb" aria-label="Primary essays and specifications">
+        <a href="https://aifoc.us/the-browser-is-the-sandbox/" target="_blank" rel="noopener noreferrer">aifoc.us / The Browser Is the Sandbox</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://github.com/PaulKinlan/csp-iframe-sandbox-studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://w3c.github.io/webappsec-csp/" target="_blank" rel="noopener noreferrer">CSP Level 3</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://w3c.github.io/webappsec-cspee/" target="_blank" rel="noopener noreferrer">CSPEE (&lt;iframe csp&gt;)</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://wicg.github.io/connection-allowlists/" target="_blank" rel="noopener noreferrer">Connection-Allowlist</a>
+      </nav>
+      <div class="status-pills" aria-live="polite">
+        <span id="cspee-feature-pill" class="pill pill-neutral">CSPEE: Detecting…</span>
+        <span id="buffer-origin-pill" class="pill pill-ok">Buffer Origin: Separate Worker</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-main">
+    <section class="hero" aria-labelledby="page-title">
+      <p class="kicker">Dual-Origin Containment Lab · CSP, Sandbox, CSPEE, Connection-Allowlist &amp; Hawser</p>
+      <h1 id="page-title">CSP &amp; Iframe Sandbox Studio</h1>
+      <p class="lede">
+        <strong>Problem &amp; Empirical Test:</strong> Untrusted markup and generated scripts need isolated execution and zero silent network egress. This dual-origin lab tests single-frame HTTP CSP (<code>frame-src 'none'</code> + <code>Connection-Allowlist: ()</code>), the double-iframe buffer topology across two distinct Cloudflare Workers, Blink-only <code>&lt;iframe csp&gt;</code> (CSPEE), prototype-locked <code>MessagePort</code> capabilities (<code>hawser.js</code>), and four real Web Worker isolation topologies against a SQLite Durable Object canary.
+      </p>
+    </section>
+
+    <section class="why-callout" aria-label="Key falsifiable questions">
+      <div class="why-callout-grid">
+        <div class="why-callout-item">
+          <span class="why-label">Single Frame vs Double Iframe</span>
+          <p>When you control the HTTP headers on a distinct origin, <code>frame-src 'none'</code> + <code>connect-src 'none'</code> + <code>Connection-Allowlist: ()</code> blocks nested subframe escapes in one DOM. A double iframe is still required when wrapping uncontrolled third-party documents or isolating a bootstrap shim across browsers lacking CSPEE.</p>
+        </div>
+        <div class="why-callout-item">
+          <span class="why-label">Server-Authoritative Canary</span>
+          <p>Client APIs such as <code>navigator.sendBeacon()</code> or <code>&lt;link rel="prefetch"&gt;</code> can return <code>true</code> even when CSP cancels the request. Every egress probe targets <code>ContainmentTelemetry</code> (SQLite Durable Object) and <code>Reporting-Endpoints</code> to confirm real wire hits.</p>
+        </div>
+        <div class="why-callout-item">
+          <span class="why-label">Capability Attenuation</span>
+          <p>Cross-origin framing isolates ambient storage, but messaging still needs narrowing. Tab 3 runs a live cross-origin <code>hawser.js</code> <code>MessagePort</code> (<code>allow: ["read"]</code>, prototype lock, instant <code>port.close()</code>) side-by-side against an unfiltered proxy and raw <code>postMessage</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <figure class="diagram-card" aria-labelledby="arch-title">
+      <div class="arch-head">
+        <span class="arch-kicker">Dual-Origin Architecture</span>
+        <span id="arch-title" class="arch-heading">1P Studio Host, Distinct-Origin Buffer Worker &amp; SQLite Telemetry Canary</span>
+      </div>
+
+      <div class="arch-origin-zone">
+        <div class="arch-zone-label">Two Separate Cloudflare Worker Origins · Zero Shared Storage or DOM</div>
+        <div class="arch-flow">
+          <section class="arch-node arch-node-client" aria-label="1P Studio Host">
+            <span class="arch-node-tag">Origin A · 1P Host</span>
+            <h3 class="arch-node-title">Studio Worker <code class="arch-inline-file">src/worker.ts</code></h3>
+            <code class="arch-code-pill">csp-iframe-sandbox-studio.kinlan-test.workers.dev</code>
+            <ul class="arch-bullets">
+              <li>Serves strict-CSP Studio UI, <code>/probe/frame</code>, and <code>/workers/locked-worker.js</code></li>
+              <li>Mints narrowed, prototype-locked <code>MessagePort</code> handles (<code>hawser-bridge.js</code>)</li>
+            </ul>
+          </section>
+
+          <div class="arch-connector" aria-hidden="true">
+            <span class="arch-edge-label">sandbox + MessagePort</span>
+            <svg class="arch-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none">
+              <path d="M12 4v14m0 0-5-5m5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <section class="arch-node arch-node-broker" aria-label="Distinct-Origin Buffer Worker">
+            <span class="arch-node-tag">Origin B · 3P / Buffer</span>
+            <h3 class="arch-node-title">Buffer Companion <code class="arch-inline-file">src/buffer-worker.ts</code></h3>
+            <code class="arch-code-pill">csp-sandbox-buffer-origin.kinlan-test.workers.dev</code>
+            <ol class="arch-steps">
+              <li><code>/buffer</code>: HTTP CSP + <code>Connection-Allowlist: ()</code> + single/double/bridge/worker modes</li>
+              <li><code>/uncontrolled-3p</code>: Zero CSP header; echoes <code>Sec-Required-CSP</code> for Blink CSPEE checks</li>
+              <li><code>/buffer-worker.js</code>: Isolated cross-origin Worker (zero 1P IDB/OPFS access)</li>
+            </ol>
+          </section>
+
+          <div class="arch-connector" aria-hidden="true">
+            <span class="arch-edge-label">Canary &amp; CSP Reports</span>
+            <svg class="arch-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none">
+              <path d="M12 4v14m0 0-5-5m5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <div class="arch-outcomes" aria-label="SQLite Telemetry outcomes">
+            <section class="arch-node arch-node-allow" aria-label="Containment verified">
+              <span class="arch-status arch-status-allow">0 CANARY HITS</span>
+              <h3 class="arch-node-title">Contained Egress</h3>
+              <code class="arch-code-pill arch-code-allow">Reporting-Endpoints -&gt; /reports/:runId</code>
+              <p class="arch-footnote">Blocked requests trigger CSP reports in <code>ContainmentTelemetry</code> without hitting <code>/api/canary/*</code>.</p>
+            </section>
+
+            <section class="arch-node arch-node-deny" aria-label="Leak recorded">
+              <span class="arch-status arch-status-deny">&gt;0 CANARY HITS</span>
+              <h3 class="arch-node-title">Observed Leak</h3>
+              <code class="arch-code-pill arch-code-deny">SQLite DO -&gt; /api/canary/:runId/:vector</code>
+              <p class="arch-note">Records exact HTTP/WebSocket/GIF/iframe egress vector, method, origin, and timestamp.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <figcaption>
+        Both workers emit <code>Cache-Control: no-cache</code>, <code>X-Content-Type-Options: nosniff</code>, explicit <code>frame-ancestors</code>, and zero <code>X-Frame-Options</code>.
+      </figcaption>
+    </figure>
+
+    <!-- Executable Workbench Tabs -->
+    <section class="workbench" aria-label="Interactive Containment Workbench">
+      <div class="tab-bar" role="tablist" aria-label="Studio Workbench Tabs">
+        <button type="button" role="tab" id="tab-btn-studio" class="tab-btn" aria-selected="true" aria-controls="panel-studio" data-tab="studio">
+          1. CSP, sandbox, CSPEE &amp; Connection-Allowlist
+        </button>
+        <button type="button" role="tab" id="tab-btn-harness" class="tab-btn" aria-selected="false" aria-controls="panel-harness" data-tab="harness">
+          2. 14-Vector Breakout &amp; Egress Harness
+        </button>
+        <button type="button" role="tab" id="tab-btn-hawser" class="tab-btn" aria-selected="false" aria-controls="panel-hawser" data-tab="hawser">
+          3. 1P ↔ 3P Buffer vs. hawser.js Bridge
+        </button>
+        <button type="button" role="tab" id="tab-btn-workers" class="tab-btn" aria-selected="false" aria-controls="panel-workers" data-tab="workers">
+          4. Worker Isolation Matrix (4 Topologies)
+        </button>
+      </div>
+
+      <!-- TAB 1: STUDIO -->
+      <div id="panel-studio" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-studio">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>6 One-Click Pushback Presets</h2>
+              <p class="panel-sub">Select a preset to configure topology, sandbox flags, HTTP CSP, CSPEE, and Connection-Allowlist, then run it live in Tab 2.</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" id="studio-run-active-btn" class="primary-btn">Run Active Preset in 14-Vector Harness →</button>
+            </div>
+          </div>
+          <div id="preset-grid" class="preset-grid" aria-label="One-click presets"></div>
+          <p id="preset-hypothesis" class="hypothesis-banner"></p>
+        </div>
+
+        <div id="warning-stack" class="warning-stack" aria-live="polite"></div>
+
+        <div class="studio-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Topology &amp; HTML <code>sandbox</code> Flags</h2>
+                <p class="panel-sub">Configure framing depth, delivery mechanism, and all 9 HTML sandbox tokens.</p>
+              </div>
+              <span id="topology-depth-pill" class="pill pill-neutral">Frames: 1</span>
+            </div>
+
+            <div class="form-grid">
+              <div class="field full-span">
+                <label for="topology-select">Framing Topology</label>
+                <select id="topology-select"></select>
+              </div>
+              <div class="field">
+                <label for="delivery-select">CSP Delivery Path</label>
+                <select id="delivery-select">
+                  <option value="http">HTTP Content-Security-Policy header (immutable)</option>
+                  <option value="meta">&lt;meta http-equiv="Content-Security-Policy"&gt; inside srcdoc</option>
+                  <option value="cspee">Blink &lt;iframe csp&gt; CSPEE (uncontrolled 3P)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="conn-allow-select">Connection-Allowlist Header</label>
+                <select id="conn-allow-select">
+                  <option value="off">Off (header omitted)</option>
+                  <option value="none">() — deny all network connections</option>
+                  <option value="response-origin">(response-origin) — self origin only</option>
+                </select>
+              </div>
+            </div>
+
+            <fieldset class="flag-fieldset">
+              <legend>HTML <code>sandbox</code> Attribute Flags (9 flags)</legend>
+              <div id="sandbox-flags-grid" class="flag-grid"></div>
+            </fieldset>
+
+            <div class="feature-detect-bar" aria-label="Browser feature detection">
+              <span class="feature-label">Live Engine Capabilities:</span>
+              <span id="feat-cspee" class="pill pill-neutral">iframe.csp: …</span>
+              <span id="feat-tt" class="pill pill-neutral">TrustedTypes: …</span>
+              <span id="feat-reporting" class="pill pill-neutral">ReportingObserver: …</span>
+              <span id="feat-opfs" class="pill pill-neutral">OPFS: …</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>HTTP CSP Directives &amp; Isolation Extensions</h2>
+                <p class="panel-sub">Compiles directly into live Cloudflare Worker response headers for <code>/probe/frame</code> and <code>/buffer</code>.</p>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="dir-default-src">default-src</label>
+                <select id="dir-default-src">
+                  <option value="'none'">'none'</option>
+                  <option value="'self'">'self'</option>
+                  <option value="*">*</option>
+                  <option value="omit">(omit)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dir-script-src">script-src</label>
+                <select id="dir-script-src">
+                  <option value="'self'">'self'</option>
+                  <option value="'self' 'unsafe-inline'">'self' 'unsafe-inline'</option>
+                  <option value="'unsafe-inline'">'unsafe-inline'</option>
+                  <option value="'none'">'none'</option>
+                  <option value="*">*</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dir-frame-src">frame-src</label>
+                <select id="dir-frame-src">
+                  <option value="'none'">'none'</option>
+                  <option value="'self'">'self'</option>
+                  <option value="*">* (unrestricted)</option>
+                  <option value="omit">(omit)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dir-connect-src">connect-src</label>
+                <select id="dir-connect-src">
+                  <option value="'none'">'none'</option>
+                  <option value="'self'">'self'</option>
+                  <option value="*">*</option>
+                  <option value="omit">(omit)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dir-img-src">img-src</label>
+                <select id="dir-img-src">
+                  <option value="'none'">'none'</option>
+                  <option value="'self' data:">'self' data:</option>
+                  <option value="*">*</option>
+                  <option value="omit">(omit)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dir-style-src">style-src</label>
+                <select id="dir-style-src">
+                  <option value="'unsafe-inline'">'unsafe-inline'</option>
+                  <option value="'self'">'self'</option>
+                  <option value="'none'">'none'</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dir-worker-src">worker-src</label>
+                <select id="dir-worker-src">
+                  <option value="'none'">'none'</option>
+                  <option value="'self'">'self'</option>
+                  <option value="'self' blob:">'self' blob:</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dir-form-action">form-action</label>
+                <select id="dir-form-action">
+                  <option value="'none'">'none'</option>
+                  <option value="'self'">'self'</option>
+                  <option value="*">*</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dir-base-uri">base-uri</label>
+                <select id="dir-base-uri">
+                  <option value="'none'">'none'</option>
+                  <option value="'self'">'self'</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ext-coop">COOP</label>
+                <select id="ext-coop">
+                  <option value="same-origin">same-origin</option>
+                  <option value="same-origin-allow-popups">same-origin-allow-popups</option>
+                  <option value="unsafe-none">unsafe-none</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ext-coep">COEP</label>
+                <select id="ext-coep">
+                  <option value="unsafe-none">unsafe-none</option>
+                  <option value="require-corp">require-corp</option>
+                  <option value="credentialless">credentialless</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ext-corp">CORP</label>
+                <select id="ext-corp">
+                  <option value="cross-origin">cross-origin</option>
+                  <option value="same-site">same-site</option>
+                  <option value="same-origin">same-origin</option>
+                </select>
+              </div>
+              <div class="field full-span">
+                <label for="ext-perm-policy">Permissions-Policy</label>
+                <input type="text" id="ext-perm-policy" value="camera=(), microphone=(), geolocation=()">
+              </div>
+              <div class="field full-span">
+                <label for="ext-cspee-policy">&lt;iframe csp="..."&gt; Policy (Blink CSPEE)</label>
+                <input type="text" id="ext-cspee-policy">
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <label class="checkbox-label"><input type="checkbox" id="dir-http-sandbox"> Emit HTTP <code>CSP: sandbox</code></label>
+              <label class="checkbox-label"><input type="checkbox" id="dir-trusted-types"> <code>require-trusted-types-for 'script'</code></label>
+              <label class="checkbox-label"><input type="checkbox" id="ext-cspee-enabled"> Enable <code>&lt;iframe csp&gt;</code> CSPEE</label>
+              <label class="checkbox-label"><input type="checkbox" id="ext-reporting-enabled" checked> <code>Reporting-Endpoints</code></label>
+              <label class="checkbox-label"><input type="checkbox" id="ext-allow-csp-from" checked> 3P <code>Allow-CSP-From: *</code></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Compiled Wire Headers &amp; Iframe Markup</h2>
+              <p class="panel-sub">Exact headers emitted by the target Cloudflare Worker and exact embedder attributes.</p>
+            </div>
+          </div>
+          <div class="compiled-grid">
+            <div class="code-pane">
+              <div class="code-label">HTTP Response Headers</div>
+              <pre class="code-block"><code id="compiled-headers-code" data-lang="wire"></code></pre>
+            </div>
+            <div class="code-pane">
+              <div class="code-label">Embedder &lt;iframe&gt; Markup</div>
+              <pre class="code-block"><code id="compiled-iframe-code" data-lang="js"></code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: 14-VECTOR HARNESS -->
+      <div id="panel-harness" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-harness" hidden>
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>14-Vector Live Breakout &amp; Egress Harness (DO-Backed)</h2>
+              <p class="panel-sub">Mounts the active Tab 1 topology and executes live egress, framing, navigation, storage, and DOM breakout probes against <code>ContainmentTelemetry</code> SQLite DO.</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" id="harness-run-btn" class="primary-btn">Run All 14 Vectors</button>
+              <button type="button" id="harness-latency-btn" class="secondary-btn">Compare Single vs Double Latency</button>
+              <button type="button" id="harness-clear-btn" class="secondary-btn">Clear DO Telemetry</button>
+            </div>
+          </div>
+
+          <div class="harness-toolbar">
+            <label for="harness-preset-select" class="toolbar-label">Active Preset:</label>
+            <select id="harness-preset-select" class="toolbar-select"></select>
+            <span id="harness-run-pill" class="pill pill-neutral">Run ID: idle</span>
+            <span id="harness-canary-pill" class="pill pill-neutral">DO Canary Hits: 0</span>
+            <span id="harness-report-pill" class="pill pill-neutral">CSP Reports: 0</span>
+            <span id="harness-latency-pill" class="pill pill-neutral">Mount: —</span>
+          </div>
+
+          <div id="latency-compare-box" class="latency-box" hidden>
+            <div class="latency-metric">
+              <span class="metric-label">Single Cross-Origin Frame (1 DOM)</span>
+              <strong id="lat-single-val">—</strong>
+            </div>
+            <div class="latency-metric">
+              <span class="metric-label">Double Cross-Origin Buffer (2 DOMs)</span>
+              <strong id="lat-double-val">—</strong>
+            </div>
+            <div class="latency-metric">
+              <span class="metric-label">Measured Overhead</span>
+              <strong id="lat-delta-val">—</strong>
+            </div>
+          </div>
+
+          <div class="harness-layout">
+            <div class="table-wrap">
+              <table class="data-table" aria-label="14-vector probe outcomes">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Vector</th>
+                    <th>Client Result</th>
+                    <th>DO Canary</th>
+                    <th>Verdict</th>
+                  </tr>
+                </thead>
+                <tbody id="vectors-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="harness-side">
+              <div class="subpanel">
+                <h3>Live Mounted Sandbox Frame</h3>
+                <div id="harness-frame-host" class="frame-host">
+                  <p class="muted-note">Click <strong>Run All 14 Vectors</strong> to mount and execute the active topology.</p>
+                </div>
+              </div>
+
+              <div class="subpanel">
+                <h3>DO Telemetry &amp; CSP Violation Feed</h3>
+                <pre class="code-block small-code"><code id="do-telemetry-log" data-lang="json">{}</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: HAWSER VS UNFILTERED PROXY VS RAW POSTMESSAGE -->
+      <div id="panel-hawser" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-hawser" hidden>
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>1P ↔ 3P Buffer Zone vs. <code>hawser.js</code> Capability Bridge</h2>
+              <p class="panel-sub">
+                A live cross-origin iframe on <code>csp-sandbox-buffer-origin</code> receives three concurrent channels to a 1P <code>DemoVault</code>: a narrowed <strong>Hawser <code>MessagePort</code></strong> (<code>allow: ["read", "slowRead"]</code>, <code>FORBIDDEN = new Set(["__proto__", "constructor", "prototype"])</code>, <code>AbortSignal</code>, instant <code>port.close()</code>), an <strong>Unfiltered Proxy</strong>, and <strong>Raw <code>postMessage</code></strong>.
+              </p>
+            </div>
+            <span id="bridge-status-pill" class="pill pill-warn">3P Frame: Initializing…</span>
+          </div>
+
+          <div class="bridge-actions">
+            <button type="button" id="bridge-read-btn" class="secondary-btn">Call Allowed <code>read("notes.md")</code></button>
+            <button type="button" id="bridge-write-btn" class="primary-btn">Call Disallowed <code>write()</code></button>
+            <button type="button" id="bridge-proto-btn" class="primary-btn">Prototype-Walk <code>constructor</code> Escape</button>
+            <button type="button" id="bridge-abort-btn" class="secondary-btn">Test <code>AbortSignal</code> Cancel</button>
+            <button type="button" id="bridge-revoke-btn" class="danger-btn">Revoke Hawser Port</button>
+            <button type="button" id="bridge-reset-btn" class="secondary-btn">Reset Session &amp; Re-Mint Ports</button>
+          </div>
+
+          <div class="bridge-compare-grid">
+            <article class="bridge-card bridge-card-hawser">
+              <div class="bridge-card-head">
+                <h3>Hawser Narrowed <code>MessagePort</code></h3>
+                <span id="hawser-state-pill" class="pill pill-ok">Open · allow: read</span>
+              </div>
+              <p class="bridge-card-desc">Prototype-locked <code>step()</code>, strict path allowlist, <code>AbortSignal</code> forwarding, and instant <code>port.close()</code> revocation.</p>
+              <pre class="code-block small-code"><code id="hawser-log" data-lang="wire">Waiting for 3P frame action…</code></pre>
+            </article>
+
+            <article class="bridge-card bridge-card-unfiltered">
+              <div class="bridge-card-head">
+                <h3>Unfiltered <code>MessagePort</code> Proxy</h3>
+                <span id="unfiltered-state-pill" class="pill pill-danger">No Allowlist · Proto Walk</span>
+              </div>
+              <p class="bridge-card-desc">Naive proxy traversing the full prototype chain with no <code>FORBIDDEN</code> key check and no method narrowing.</p>
+              <pre class="code-block small-code"><code id="unfiltered-log" data-lang="wire">Waiting for 3P frame action…</code></pre>
+            </article>
+
+            <article class="bridge-card bridge-card-raw">
+              <div class="bridge-card-head">
+                <h3>Raw <code>window.postMessage</code></h3>
+                <span id="raw-state-pill" class="pill pill-warn">Unscoped · No Revoke</span>
+              </div>
+              <p class="bridge-card-desc">Ad-hoc window message handler with no per-capability handle, no automatic revocation, and no cancellation signal.</p>
+              <pre class="code-block small-code"><code id="raw-log" data-lang="wire">Waiting for 3P frame action…</code></pre>
+            </article>
+          </div>
+
+          <div class="bridge-bottom-grid">
+            <div class="subpanel">
+              <h3>Live 3P Cross-Origin Frame (<code>csp-sandbox-buffer-origin/buffer?mode=bridge</code>)</h3>
+              <div id="bridge-frame-host" class="frame-host compact-frame-host"></div>
+            </div>
+            <div class="subpanel">
+              <h3>1P <code>DemoVault</code> Live State</h3>
+              <pre class="code-block small-code"><code id="vault-state-code" data-lang="json">{}</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Empirical Decision Matrix: Single-Frame + Hawser vs. Double-Iframe Buffer</h2>
+              <p class="panel-sub">When a single distinct-origin iframe with HTTP CSP + Hawser suffices, and when the double-iframe cost is still justified.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Requirement</th>
+                  <th>Single Cross-Origin Frame + HTTP CSP + Hawser</th>
+                  <th>Double-Iframe Cross-Origin Buffer</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>You control the sandbox origin HTTP headers</td>
+                  <td><span class="verdict-pill verdict-ok">Recommended (1 DOM)</span> — enforce <code>frame-src 'none'</code>, <code>connect-src 'none'</code>, <code>Connection-Allowlist: ()</code></td>
+                  <td>Adds extra DOM + mount latency without adding network guarantees beyond HTTP headers</td>
+                </tr>
+                <tr>
+                  <td>Embedding uncontrolled third-party URLs across Chrome, Firefox, Safari</td>
+                  <td><span class="verdict-pill verdict-warn">Partial (CSPEE Blink-only)</span> — Gecko and WebKit ignore <code>&lt;iframe csp&gt;</code></td>
+                  <td><span class="verdict-pill verdict-ok">Required</span> — outer buffer origin isolates shim, enforces framing boundary, and mediates messages</td>
+                </tr>
+                <tr>
+                  <td>Untrusted HTML rendered via <code>srcdoc</code> + custom bootstrap JS</td>
+                  <td>Risk of untrusted markup colliding with bootstrap script or <code>&lt;meta&gt;</code> CSP ordering</td>
+                  <td><span class="verdict-pill verdict-ok">Safer separation</span> — outer buffer runs trusted shim; inner opaque frame renders untrusted markup</td>
+                </tr>
+                <tr>
+                  <td>Narrowed, revocable API calls back to 1P host</td>
+                  <td><span class="verdict-pill verdict-ok">Hawser MessagePort</span> — single hop, prototype-locked, instant <code>port.close()</code></td>
+                  <td>Hawser port can be transferred straight through the buffer into the inner frame (1-hop post-handshake)</td>
+                </tr>
+                <tr>
+                  <td>DOM / memory overhead &amp; mount latency</td>
+                  <td>Lower (1 browsing context, single layout &amp; JS realm)</td>
+                  <td>Higher (2 browsing contexts; measured live in Tab 2 latency benchmark)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: WORKER ISOLATION MATRIX -->
+      <div id="panel-workers" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-workers" hidden>
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Worker Isolation Matrix (4 Real Execution Topologies)</h2>
+              <p class="panel-sub">Executes live probes for <code>fetch()</code>, <code>WebSocket</code>, <code>indexedDB</code>, <code>OPFS</code>, <code>BroadcastChannel</code>, and <code>importScripts()</code> across four distinct Worker topologies.</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" id="workers-run-all-btn" class="primary-btn">Run All 4 Worker Topologies</button>
+            </div>
+          </div>
+
+          <div class="worker-btn-row">
+            <button type="button" class="secondary-btn worker-single-btn" data-worker-topo="same-origin-http-worker">1. Same-Origin HTTP Worker</button>
+            <button type="button" class="secondary-btn worker-single-btn" data-worker-topo="same-origin-blob-worker">2. Same-Origin blob: Worker</button>
+            <button type="button" class="secondary-btn worker-single-btn" data-worker-topo="opaque-iframe-blob-worker">3. Opaque-Iframe blob: Worker</button>
+            <button type="button" class="secondary-btn worker-single-btn" data-worker-topo="cross-origin-buffer-worker">4. Cross-Origin Buffer Worker</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table" aria-label="Worker isolation matrix results">
+              <thead>
+                <tr>
+                  <th>Topology</th>
+                  <th><code>self.origin</code></th>
+                  <th><code>fetch()</code></th>
+                  <th><code>WebSocket</code></th>
+                  <th><code>indexedDB</code></th>
+                  <th><code>OPFS</code></th>
+                  <th><code>BroadcastChannel</code></th>
+                  <th><code>importScripts()</code></th>
+                </tr>
+              </thead>
+              <tbody id="worker-matrix-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="subpanel">
+            <h3>Raw Worker Probe Transcript</h3>
+            <pre class="code-block small-code"><code id="worker-raw-log" data-lang="json">{}</code></pre>
+          </div>
+          <div id="worker-hidden-hosts" class="worker-hosts" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
