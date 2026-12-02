@@ -33,46 +33,46 @@
 
   <main class="container page-main">
     <section class="hero" aria-labelledby="page-title">
-      <p class="kicker">Dual-Origin Containment Lab · CSP, Sandbox, CSPEE, Connection-Allowlist &amp; Hawser</p>
+      <p class="kicker">Dual-Origin Sandbox Lab · CSP, Sandbox Flags, CSPEE, Connection-Allowlist &amp; MessagePort Bridges</p>
       <h1 id="page-title">CSP &amp; Iframe Sandbox Studio</h1>
       <p class="lede">
-        <strong>Problem &amp; Empirical Test:</strong> Untrusted markup and generated scripts need isolated execution and zero silent network egress. This dual-origin lab tests single-frame HTTP CSP (<code>frame-src 'none'</code> + <code>Connection-Allowlist: ()</code>), the double-iframe buffer topology across two distinct Cloudflare Workers, Blink-only <code>&lt;iframe csp&gt;</code> (CSPEE), prototype-locked <code>MessagePort</code> capabilities (<code>hawser.js</code>), and four real Web Worker isolation topologies against a SQLite Durable Object canary.
+        Running untrusted HTML, generated code, or third-party widgets inside a browser tab requires separating them from your site's storage and stopping silent network leaks. This studio runs across two real web origins so you can test <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox" target="_blank" rel="noopener noreferrer"><code>&lt;iframe sandbox&gt;</code></a> flags, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP" target="_blank" rel="noopener noreferrer">Content Security Policy (CSP)</a>, single vs. double-nested iframes, <a href="https://w3c.github.io/webappsec-cspee/" target="_blank" rel="noopener noreferrer">CSP Embedded Enforcement (CSPEE)</a>, <a href="https://wicg.github.io/connection-allowlists/" target="_blank" rel="noopener noreferrer">Connection-Allowlist</a>, narrowed <a href="https://developer.mozilla.org/en-US/docs/Web/API/MessagePort" target="_blank" rel="noopener noreferrer"><code>MessagePort</code></a> bridges, and four Web Worker setups against a live <a href="https://developers.cloudflare.com/durable-objects/" target="_blank" rel="noopener noreferrer">Cloudflare Durable Object</a> server collector.
       </p>
     </section>
 
-    <section class="why-callout" aria-label="Key falsifiable questions">
+    <section class="why-callout" aria-label="Why this matters, what it opens up, and how the tests work">
       <div class="why-callout-grid">
         <div class="why-callout-item">
-          <span class="why-label">Single Frame vs Double Iframe</span>
-          <p>When you control the HTTP headers on a distinct origin, <code>frame-src 'none'</code> + <code>connect-src 'none'</code> + <code>Connection-Allowlist: ()</code> blocks nested subframe escapes in one DOM. A double iframe is still required when wrapping uncontrolled third-party documents or isolating a bootstrap shim across browsers lacking CSPEE.</p>
+          <span class="why-label">Why this matters</span>
+          <p>Debates over browser sandboxing often rely on guesses about double iframes, <code>&lt;meta&gt;</code> CSP tags, <code>&lt;iframe csp&gt;</code>, and <code>blob:</code> Workers. Even client APIs like <code>sendBeacon()</code> can return <code>true</code> when CSP actually blocked the request—so real containment needs a second origin and a server-side check.</p>
         </div>
         <div class="why-callout-item">
-          <span class="why-label">Server-Authoritative Canary</span>
-          <p>Client APIs such as <code>navigator.sendBeacon()</code> or <code>&lt;link rel="prefetch"&gt;</code> can return <code>true</code> even when CSP cancels the request. Every egress probe targets <code>ContainmentTelemetry</code> (SQLite Durable Object) and <code>Reporting-Endpoints</code> to confirm real wire hits.</p>
+          <span class="why-label">What this opens up</span>
+          <p>Safe plugin hosts, untrusted HTML previews, and AI-generated UI panels running directly in the browser: choose a faster single cross-origin frame when you control the headers, a double-iframe buffer for uncontrolled third-party content, and a revocable <code>MessagePort</code> that exposes only allowlisted methods.</p>
         </div>
         <div class="why-callout-item">
-          <span class="why-label">Capability Attenuation</span>
-          <p>Cross-origin framing isolates ambient storage, but messaging still needs narrowing. Tab 3 runs a live cross-origin <code>hawser.js</code> <code>MessagePort</code> (<code>allow: ["read"]</code>, prototype lock, instant <code>port.close()</code>) side-by-side against an unfiltered proxy and raw <code>postMessage</code>.</p>
+          <span class="why-label">How the tests work</span>
+          <p>Pick one of the six presets in Tab 1 (or customize flags and headers), then click <strong>Run Active Preset in 14-Vector Harness</strong>. The test mounts live frames on a separate companion origin and verifies zero hits on the Durable Object canary, then compares three cross-origin messaging bridges and four Worker setups.</p>
         </div>
       </div>
     </section>
 
     <figure class="diagram-card" aria-labelledby="arch-title">
       <div class="arch-head">
-        <span class="arch-kicker">Dual-Origin Architecture</span>
-        <span id="arch-title" class="arch-heading">1P Studio Host, Distinct-Origin Buffer Worker &amp; SQLite Telemetry Canary</span>
+        <span class="arch-kicker">Dual-Origin Setup</span>
+        <span id="arch-title" class="arch-heading">Main Studio Origin, Separate Buffer Origin &amp; Live Canary Server</span>
       </div>
 
       <div class="arch-origin-zone">
-        <div class="arch-zone-label">Two Separate Cloudflare Worker Origins · Zero Shared Storage or DOM</div>
+        <div class="arch-zone-label">Two Separate Web Origins · Zero Shared Storage, Cookies, or DOM</div>
         <div class="arch-flow">
           <section class="arch-node arch-node-client" aria-label="1P Studio Host">
-            <span class="arch-node-tag">Origin A · 1P Host</span>
+            <span class="arch-node-tag">Origin A · Host App</span>
             <h3 class="arch-node-title">Studio Worker <code class="arch-inline-file">src/worker.ts</code></h3>
             <code class="arch-code-pill">csp-iframe-sandbox-studio.kinlan-test.workers.dev</code>
             <ul class="arch-bullets">
-              <li>Serves strict-CSP Studio UI, <code>/probe/frame</code>, and <code>/workers/locked-worker.js</code></li>
-              <li>Mints narrowed, prototype-locked <code>MessagePort</code> handles (<code>hawser-bridge.js</code>)</li>
+              <li>Serves the Studio UI, <code>/probe/frame</code>, and locked HTTP Workers</li>
+              <li>Hands out narrowed, revocable <code>MessagePort</code> handles (<code>hawser-bridge.js</code>)</li>
             </ul>
           </section>
 
@@ -84,13 +84,13 @@
           </div>
 
           <section class="arch-node arch-node-broker" aria-label="Distinct-Origin Buffer Worker">
-            <span class="arch-node-tag">Origin B · 3P / Buffer</span>
+            <span class="arch-node-tag">Origin B · Untrusted Buffer</span>
             <h3 class="arch-node-title">Buffer Companion <code class="arch-inline-file">src/buffer-worker.ts</code></h3>
             <code class="arch-code-pill">csp-sandbox-buffer-origin.kinlan-test.workers.dev</code>
             <ol class="arch-steps">
-              <li><code>/buffer</code>: HTTP CSP + <code>Connection-Allowlist: ()</code> + single/double/bridge/worker modes</li>
-              <li><code>/uncontrolled-3p</code>: Zero CSP header; echoes <code>Sec-Required-CSP</code> for Blink CSPEE checks</li>
-              <li><code>/buffer-worker.js</code>: Isolated cross-origin Worker (zero 1P IDB/OPFS access)</li>
+              <li><code>/buffer</code>: Serves HTTP CSP + <code>Connection-Allowlist: ()</code> in single, double, bridge, or worker mode</li>
+              <li><code>/uncontrolled-3p</code>: Omits CSP headers to test Chrome <code>&lt;iframe csp&gt;</code> enforcement</li>
+              <li><code>/buffer-worker.js</code>: Runs an isolated cross-origin Web Worker with no access to Host storage</li>
             </ol>
           </section>
 
@@ -104,40 +104,40 @@
           <div class="arch-outcomes" aria-label="SQLite Telemetry outcomes">
             <section class="arch-node arch-node-allow" aria-label="Containment verified">
               <span class="arch-status arch-status-allow">0 CANARY HITS</span>
-              <h3 class="arch-node-title">Contained Egress</h3>
+              <h3 class="arch-node-title">Sealed Boundary</h3>
               <code class="arch-code-pill arch-code-allow">Reporting-Endpoints -&gt; /reports/:runId</code>
-              <p class="arch-footnote">Blocked requests trigger CSP reports in <code>ContainmentTelemetry</code> without hitting <code>/api/canary/*</code>.</p>
+              <p class="arch-footnote">Blocked requests send CSP reports to <code>ContainmentTelemetry</code> while zero traffic reaches <code>/api/canary/*</code>.</p>
             </section>
 
             <section class="arch-node arch-node-deny" aria-label="Leak recorded">
               <span class="arch-status arch-status-deny">&gt;0 CANARY HITS</span>
-              <h3 class="arch-node-title">Observed Leak</h3>
+              <h3 class="arch-node-title">Confirmed Leak</h3>
               <code class="arch-code-pill arch-code-deny">SQLite DO -&gt; /api/canary/:runId/:vector</code>
-              <p class="arch-note">Records exact HTTP/WebSocket/GIF/iframe egress vector, method, origin, and timestamp.</p>
+              <p class="arch-note">Logs the exact leak channel (fetch, image, WebSocket, subframe), HTTP method, origin, and timestamp.</p>
             </section>
           </div>
         </div>
       </div>
 
       <figcaption>
-        Both workers emit <code>Cache-Control: no-cache</code>, <code>X-Content-Type-Options: nosniff</code>, explicit <code>frame-ancestors</code>, and zero <code>X-Frame-Options</code>.
+        Both origins send <code>Cache-Control: no-cache</code>, <code>X-Content-Type-Options: nosniff</code>, explicit <code>frame-ancestors</code>, and zero <code>X-Frame-Options</code>.
       </figcaption>
     </figure>
 
     <!-- Executable Workbench Tabs -->
-    <section class="workbench" aria-label="Interactive Containment Workbench">
+    <section id="live-demo" class="workbench" aria-label="Interactive Containment Workbench">
       <div class="tab-bar" role="tablist" aria-label="Studio Workbench Tabs">
         <button type="button" role="tab" id="tab-btn-studio" class="tab-btn" aria-selected="true" aria-controls="panel-studio" data-tab="studio">
-          1. CSP, sandbox, CSPEE &amp; Connection-Allowlist
+          1. Policy &amp; Sandbox Builder
         </button>
         <button type="button" role="tab" id="tab-btn-harness" class="tab-btn" aria-selected="false" aria-controls="panel-harness" data-tab="harness">
-          2. 14-Vector Breakout &amp; Egress Harness
+          2. 14-Vector Leak Test
         </button>
         <button type="button" role="tab" id="tab-btn-hawser" class="tab-btn" aria-selected="false" aria-controls="panel-hawser" data-tab="hawser">
-          3. 1P ↔ 3P Buffer vs. hawser.js Bridge
+          3. Capability Bridge (Hawser)
         </button>
         <button type="button" role="tab" id="tab-btn-workers" class="tab-btn" aria-selected="false" aria-controls="panel-workers" data-tab="workers">
-          4. Worker Isolation Matrix (4 Topologies)
+          4. Web Worker Matrix (4 Setups)
         </button>
       </div>
 
@@ -146,15 +146,20 @@
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h2>6 One-Click Pushback Presets</h2>
-              <p class="panel-sub">Select a preset to configure topology, sandbox flags, HTTP CSP, CSPEE, and Connection-Allowlist, then run it live in Tab 2.</p>
+              <h2>Start Here: 6 Real-World Sandbox Presets</h2>
+              <p class="panel-sub">Click any preset to compare single-frame HTTP CSP, double-iframe nesting, <code>&lt;meta&gt;</code> CSP tampering, and <code>&lt;iframe csp&gt;</code>—then run all 14 live leak probes in Tab 2.</p>
             </div>
             <div class="btn-group">
-              <button type="button" id="studio-run-active-btn" class="primary-btn">Run Active Preset in 14-Vector Harness →</button>
+              <button type="button" id="studio-run-active-btn" class="primary-btn">Run Active Preset in 14-Vector Test →</button>
             </div>
           </div>
           <div id="preset-grid" class="preset-grid" aria-label="One-click presets"></div>
           <p id="preset-hypothesis" class="hypothesis-banner"></p>
+          <ol class="try-strip" aria-label="Three things to try">
+            <li><strong>Compare single vs. double iframes:</strong> Run preset <em>Single Cross-Origin + Connection-Allowlist</em>, then <em>Double-Iframe Buffer</em>, and click <strong>Compare Single vs Double Latency</strong> in Tab 2.</li>
+            <li><strong>Test capability narrowing:</strong> Open Tab 3 and click <strong>Call Disallowed write()</strong> and <strong>Prototype-Walk constructor Escape</strong> to see Hawser block both while the unfiltered proxy leaks.</li>
+            <li><strong>Contrast Worker storage leaks:</strong> Open Tab 4 and click <strong>Run All 4 Worker Topologies</strong> to see why a same-origin <code>blob:</code> Worker inherits page storage while an opaque or cross-origin Worker blocks it.</li>
+          </ol>
         </div>
 
         <div id="warning-stack" class="warning-stack" aria-live="polite"></div>
@@ -361,13 +366,13 @@
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h2>14-Vector Live Breakout &amp; Egress Harness (DO-Backed)</h2>
-              <p class="panel-sub">Mounts the active Tab 1 topology and executes live egress, framing, navigation, storage, and DOM breakout probes against <code>ContainmentTelemetry</code> SQLite DO.</p>
+              <h2>14-Vector Breakout &amp; Network Leak Test</h2>
+              <p class="panel-sub">Mounts your selected preset on a live frame and fires 14 network, subframe, storage, and DOM breakout probes against the server canary collector.</p>
             </div>
             <div class="btn-group">
               <button type="button" id="harness-run-btn" class="primary-btn">Run All 14 Vectors</button>
               <button type="button" id="harness-latency-btn" class="secondary-btn">Compare Single vs Double Latency</button>
-              <button type="button" id="harness-clear-btn" class="secondary-btn">Clear DO Telemetry</button>
+              <button type="button" id="harness-clear-btn" class="secondary-btn">Clear Server Telemetry</button>
             </div>
           </div>
 
@@ -433,9 +438,9 @@
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h2>1P ↔ 3P Buffer Zone vs. <code>hawser.js</code> Capability Bridge</h2>
+              <h2>Cross-Origin Buffer vs. Narrowed Capability Bridge (<code>hawser.js</code>)</h2>
               <p class="panel-sub">
-                A live cross-origin iframe on <code>csp-sandbox-buffer-origin</code> receives three concurrent channels to a 1P <code>DemoVault</code>: a narrowed <strong>Hawser <code>MessagePort</code></strong> (<code>allow: ["read", "slowRead"]</code>, <code>FORBIDDEN = new Set(["__proto__", "constructor", "prototype"])</code>, <code>AbortSignal</code>, instant <code>port.close()</code>), an <strong>Unfiltered Proxy</strong>, and <strong>Raw <code>postMessage</code></strong>.
+                A live cross-origin iframe receives three messaging channels to a host <code>DemoVault</code>: a narrowed <strong>Hawser <code>MessagePort</code></strong> (allowing only <code>read</code>/<code>slowRead</code>, blocking prototype walks, and revocable on click), an <strong>Unfiltered Proxy</strong>, and raw <strong><code>window.postMessage</code></strong>.
               </p>
             </div>
             <span id="bridge-status-pill" class="pill pill-warn">3P Frame: Initializing…</span>
@@ -544,8 +549,8 @@
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h2>Worker Isolation Matrix (4 Real Execution Topologies)</h2>
-              <p class="panel-sub">Executes live probes for <code>fetch()</code>, <code>WebSocket</code>, <code>indexedDB</code>, <code>OPFS</code>, <code>BroadcastChannel</code>, and <code>importScripts()</code> across four distinct Worker topologies.</p>
+              <h2>Web Worker Isolation Matrix (4 Real Setups)</h2>
+              <p class="panel-sub">Tests whether <code>fetch()</code>, <code>WebSocket</code>, <code>indexedDB</code>, OPFS, <code>BroadcastChannel</code>, and <code>importScripts()</code> work or get blocked across four different Worker launch patterns.</p>
             </div>
             <div class="btn-group">
               <button type="button" id="workers-run-all-btn" class="primary-btn">Run All 4 Worker Topologies</button>
@@ -584,6 +589,36 @@
           <div id="worker-hidden-hosts" class="worker-hosts" aria-hidden="true"></div>
         </div>
       </div>
+
+      <details class="glossary-panel">
+        <summary>Key terms &amp; further reading</summary>
+        <dl class="glossary-list">
+          <div class="glossary-entry">
+            <dt><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox" target="_blank" rel="noopener noreferrer">&lt;iframe sandbox&gt; Flags</a></dt>
+            <dd>Nine opt-in tokens on an iframe that lock embedded content into a throwaway origin unless explicitly relaxed (avoid pairing <code>allow-scripts</code> with <code>allow-same-origin</code> on your own origin).</dd>
+          </div>
+          <div class="glossary-entry">
+            <dt><a href="https://w3c.github.io/webappsec-csp/" target="_blank" rel="noopener noreferrer">Content Security Policy (CSP Level 3)</a></dt>
+            <dd>An immutable HTTP response header controlling which scripts, nested frames (<code>frame-src</code>), images, and network requests a document or Web Worker may perform.</dd>
+          </div>
+          <div class="glossary-entry">
+            <dt><a href="https://w3c.github.io/webappsec-cspee/" target="_blank" rel="noopener noreferrer">CSP Embedded Enforcement (CSPEE)</a></dt>
+            <dd>The Chromium-only <code>&lt;iframe csp="..."&gt;</code> attribute that asks an embedded third-party page to agree to a minimum CSP before the browser renders it.</dd>
+          </div>
+          <div class="glossary-entry">
+            <dt><a href="https://wicg.github.io/connection-allowlists/" target="_blank" rel="noopener noreferrer">Connection-Allowlist (WICG)</a></dt>
+            <dd>A single deny-by-default HTTP header that blocks outbound connections—including redirects, prefetches, and WebRTC—unless their URL matches an explicit allowlist.</dd>
+          </div>
+          <div class="glossary-entry">
+            <dt><a href="https://developer.mozilla.org/en-US/docs/Web/API/MessagePort" target="_blank" rel="noopener noreferrer">MessagePort Capability Bridge (Hawser)</a></dt>
+            <dd>A private two-way channel transferred into a sandboxed frame that exposes only allowlisted methods, blocks prototype-chain escapes, and revokes access immediately via <code>port.close()</code>.</dd>
+          </div>
+          <div class="glossary-entry">
+            <dt><a href="https://developers.cloudflare.com/durable-objects/" target="_blank" rel="noopener noreferrer">Cloudflare Durable Object Canary</a></dt>
+            <dd>A server-side SQLite state store that records real arriving HTTP/WebSocket requests and CSP violation reports so containment is verified outside the browser.</dd>
+          </div>
+        </dl>
+      </details>
     </section>
   </main>
 </body>
